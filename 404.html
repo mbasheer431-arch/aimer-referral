@@ -461,10 +461,10 @@ async function hydrate(){
   /* referrals and rewards */
   const refRows=adminOnly[0]||[];
   S.refs=isAdmin?refRows.map(r=>({id:r.ref_no,uid:r.id,by:r.partner_id,name:r.student_name,phone:r.phone,email:'',prog:r.course_code,camp:r.campaign_code,src:r.source,stage:r.stage,date:day(r.created_at),
-      lsq:r.lsq_lead_id,sync:r.sync_status==='ok'?'ok':r.sync_status==='held'?'held':'failed',flag:r.flag,attribution:r.attribution,cancelled:r.cancelled,reward:null,counsellor:r.counsellor,admNo:r.admission_no,receipts:{},
+      lsq:r.lsq_lead_id,sync:r.sync_status==='ok'?'ok':r.sync_status==='held'?'held':'failed',flag:r.flag,attribution:r.attribution,cancelled:r.cancelled,reward:null,counsellor:r.counsellor,admNo:r.admission_no,receipts:{},quality:r.quality||null,spoken:r.spoken,guardian:r.guardian_name||'',note:r.referrer_note||'',
       via:(r.via_course_link||r.via_resource_id)?{course:r.via_course_link?r.course_code:null,res:r.via_resource_id}:null,feeOn:day(r.fee_verified_at)}))
     :refRows.map(r=>({id:r.ref_no,uid:r.id,by:uid,name:r.student_name,phone:'',email:'',prog:r.course_code,camp:null,src:r.source,stage:r.stage,date:day(r.created_at),lsq:null,sync:'ok',flag:null,
-      attribution:r.attribution,cancelled:r.cancelled,reward:null,counsellor:null,admNo:null,receipts:{},via:null,feeOn:null}));
+      attribution:r.attribution,cancelled:r.cancelled,reward:null,counsellor:null,admNo:null,receipts:{},quality:r.quality||null,via:null,feeOn:null}));
   const refByUid={};S.refs.forEach(r=>refByUid[r.uid]=r);
   const rewardRows=adminOnly[1]||[],batchRows=adminOnly[2]||[],adjRows=adminOnly[3]||[];
   const batchNo={};batchRows.forEach(b=>batchNo[b.id]=b.batch_no);
@@ -533,13 +533,13 @@ const FLAG={
   conflict:['Claimed by another partner','Another partner’s verified referral reached LeadSquared first. The first verified referral owns attribution unless Management approves an exception.'],
   risk:['Risk signal','Several enquiries came from the same device in a short time. Shared devices are common at schools and events, so check before deciding.']
 };
-const SRC={link:'Tracked link',code:'Manual code',event:'Event list'};
+const SRC={link:'Tracked link',code:'Manual code',event:'Event list',partner:'Referrer entry'};
 const SLAB_LBL=['1–5','6–10','11–15','16+'];
 const slabIdx=n=>n<=5?0:n<=10?1:n<=15?2:3;
 let COUNSELLORS=[];
 const ROLES={superadmin:'Super Admin',marketing:'Marketing Admin',admissions:'Admissions Admin',finance:'Finance Admin',ceo:'Management / CEO',support:'Support Admin',event:'Event Admin'};
 const MENU=[['dashboard','Dashboard','home'],['partners','Partner Management','users'],['campaigns','Campaign Management','megaphone'],['links','Referral Links','link'],['leads','Lead Management','inbox'],['admissions','Admission Management','cap'],['incentives','Incentive Management','coins'],['payouts','Payout Management','wallet'],['approvals','Approvals','check'],['courses','Course Catalogue','book'],['events','Event Management','calendar'],['resources','Resource Centre','image'],['reports','Reports & Analytics','chart'],['support','Support & Disputes','help'],['roles','Roles & Permissions','key'],['settings','Integrations & Settings','plug'],['audit','Audit Logs','list']];
-const PMENU=[['home','Dashboard','home'],['courses','Explore Courses','book'],['resources','Resource Centre','image'],['referrals','My Referrals','share'],['earnings','Earnings & Payouts','coins'],['leaders','Leaderboard','trophy'],['help','Help & Support','help']];
+const PMENU=[['home','Dashboard','home'],['courses','Explore Courses','book'],['resources','Resource Centre','image'],['referrals','My Referrals','share'],['addref','Add a Referral','plus'],['earnings','Earnings & Payouts','coins'],['leaders','Leaderboard','trophy'],['help','Help & Support','help']];
 const ACCESS={
   dashboard:{superadmin:'Full',marketing:'Full',admissions:'Limited',finance:'Limited',ceo:'Full',support:'Limited',event:'Limited'},
   partners:{superadmin:'Full',marketing:'Full',admissions:'View',finance:'View',ceo:'View',support:'View'},
@@ -673,6 +673,7 @@ const pagehead=(t,p,right='')=>`<div class="pagehead"><div><h1>${t}</h1>${p?`<p>
 function hero(title,text,btns,chipTxt,slim){return `<section class="hero${slim?' slim':''}"><div class="hero-copy">${chipTxt?`<span class="hero-chip">${chipTxt}</span>`:''}<h1>${title}</h1><p>${text}</p><div class="row">${btns}</div></div><div class="hero-swoosh" aria-hidden="true"></div><div class="hero-img" role="img" aria-label="AIMER Business School campus" style="background-image:url(${IMG.campus})"></div></section>`}
 function filters(key,opts){const cur=S.ui[key]||opts[0][0];
   return `<div class="filters" role="group">${opts.map(([k,l,n])=>`<button data-act="filter" data-key="${key}" data-k="${k}" class="${k===cur?'on':''}" aria-pressed="${k===cur}">${l}${n!=null?` (${n})`:''}</button>`).join('')}</div>`}
+const qChip=r=>r.quality==='high'?chip(['High quality','ok']):r.quality==='low'?chip(['Low quality','grey']):'';
 const statusChip=r=>r.attribution==='rejected'?chip(['Not eligible for credit','bad']):r.cancelled?chip(['Cancelled','bad']):r.sync==='failed'?chip(['Sync pending','grey']):r.attribution==='review'?chip(['Under review','grey']):chip([STAGES[r.stage],r.stage>=3?'ok':'']);
 function trail(r){
   const stop=r.cancelled||r.attribution==='rejected';
@@ -682,7 +683,7 @@ function trail(r){
   return h+`<span class="coin ${coin}">₹<span class="lbl">${r.reward?money(r.reward.rate):'Incentive'}</span></span></div>`;
 }
 function refItem(r,team){const p=person(r.by);
-  return `<li class="ref"><div class="ref-head"><div><strong>${esc(r.name)}</strong><div class="ref-sub"><span>${r.prog}</span><span>${SRC[r.src]}</span><span>Referred ${fmtDate(r.date)}</span>${team?`<span>by ${esc(p.name)}</span><span>${r.id}</span>`:''}</div></div>${statusChip(r)}</div>${trail(r)}</li>`}
+  return `<li class="ref"><div class="ref-head"><div><strong>${esc(r.name)}</strong><div class="ref-sub"><span>${r.prog}</span><span>${SRC[r.src]}</span><span>Referred ${fmtDate(r.date)}</span>${r.quality?`<span>${qChip(r)}</span>`:''}${team?`<span>by ${esc(p.name)}</span><span>${r.id}</span>`:''}</div></div>${statusChip(r)}</div>${trail(r)}</li>`}
 function gauge(parts){
   const total=parts.reduce((s,p)=>s+p.v,0),cx=160,cy=150,R=118,W=30;
   const pt=a=>[cx+R*Math.cos(a),cy-R*Math.sin(a)];
@@ -761,6 +762,7 @@ function vReferrals(){
   const g={all:()=>true,progress:r=>!r.cancelled&&live(r)&&r.stage<3,admitted:r=>admitted(r),closed:r=>r.cancelled||!live(r)};
   const list=mine.filter(g[f]);
   return pagehead('My Referrals','You see each student’s programme and current stage. Contact details and counselling notes stay with the Admissions team.')+
+  `<div class="row" style="margin-bottom:12px"><button class="btn primary" data-act="nav" data-k="addref">${icon('plus')}Add a referral</button></div>`+
   filters('rf',[['all','All',mine.length],['progress','In progress',mine.filter(g.progress).length],['admitted','Admitted',mine.filter(g.admitted).length],['closed','Closed',mine.filter(g.closed).length]])+
   (list.length?`<ul class="refs">${list.map(r=>refItem(r)).join('')}</ul>`:'<div class="card empty">No referrals in this view.</div>');
 }
@@ -892,16 +894,16 @@ function vLinks(){
   `<div class="tbl"><table><thead><tr><th>Partner</th><th>Code and link</th><th class="num">Visits</th><th class="num">Link signups</th><th class="num">Code signups</th><th class="num">Event list</th><th class="num">Visit → signup</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function vLeads(){
-  const f=S.ui.lf||'all',base=S.refs,g={all:r=>live(r),new:r=>live(r)&&!r.cancelled&&r.stage===0,flag:r=>r.attribution==='review',sync:r=>r.sync==='failed',closed:r=>r.cancelled||!live(r)};
+  const f=S.ui.lf||'all',base=S.refs,g={all:r=>live(r),high:r=>live(r)&&r.quality==='high',low:r=>live(r)&&r.quality==='low',new:r=>live(r)&&!r.cancelled&&r.stage===0,flag:r=>r.attribution==='review',sync:r=>r.sync==='failed',closed:r=>r.cancelled||!live(r)};
   const list=base.filter(g[f]).sort((a,b)=>b.date.localeCompare(a.date)),up=can('lead.update');
   const flagged=f==='flag'&&can('attr.review');
   return pagehead('Lead Management','All referred enquiries, from link, manual code and event lists. Stage changes sync to the matching LeadSquared lead.')+
-  filters('lf',[['all','All',base.filter(g.all).length],['new','New',base.filter(g.new).length],['flag','Flagged',base.filter(g.flag).length],['sync','Sync failed',base.filter(g.sync).length],['closed','Closed',base.filter(g.closed).length]])+
+  filters('lf',[['all','All',base.filter(g.all).length],['high','High quality',base.filter(g.high).length],['low','Low quality',base.filter(g.low).length],['new','New',base.filter(g.new).length],['flag','Flagged',base.filter(g.flag).length],['sync','Sync failed',base.filter(g.sync).length],['closed','Closed',base.filter(g.closed).length]])+
   (flagged?list.map(r=>{const p=person(r.by);return `<div class="card" style="border-left:4px solid var(--t3i);margin-bottom:12px"><div class="ref-head"><div><strong>${esc(r.name)}</strong><div class="ref-sub"><span>${r.id}</span><span>${r.prog}</span><span>by ${esc(p.name)} (${cats(p)})</span><span>${STAGES[r.stage]}</span></div></div>${chip([FLAG[r.flag][0],'warn'])}</div><p class="muted small">${FLAG[r.flag][1]}</p>
   <div class="row"><button class="btn sm primary" data-act="aconfirm" data-id="${r.id}">Confirm attribution</button><button class="btn sm danger" data-act="areject" data-id="${r.id}">Reject claim</button>
   <select class="sel" style="max-width:220px" id="ra-${r.id}" aria-label="Reassign to">${S.people.filter(x=>x.code&&x.id!==r.by).map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select><button class="btn sm" data-act="areassign" data-id="${r.id}">Request reassignment</button></div></div>`}).join('')||'<div class="card empty">Nothing flagged.</div>':
   list.length?`<div class="tbl"><table><thead><tr><th>Student</th><th>Programme</th><th>Partner</th><th>Source</th><th>Counsellor</th><th>Stage</th>${up?'<th>Action</th>':''}</tr></thead><tbody>
-  ${list.map(r=>{const p=person(r.by);return `<tr><td><strong>${esc(r.name)}</strong><span class="sub">${showPhone(r)}</span><span class="sub">${r.id}${r.lsq?' / '+r.lsq:''}</span>${r.attribution==='review'?chip([FLAG[r.flag][0],'warn']):''}</td><td>${r.prog}</td><td>${esc(p.name)}<span class="sub">${cats(p)}</span></td><td>${SRC[r.src]}<span class="sub">${fmtDate(r.date)}</span></td>
+  ${list.map(r=>{const p=person(r.by);return `<tr><td><strong>${esc(r.name)}</strong><span class="sub">${showPhone(r)}</span><span class="sub">${r.id}${r.lsq?' / '+r.lsq:''}</span>${r.attribution==='review'?chip([FLAG[r.flag][0],'warn']):''}</td><td>${r.prog}</td><td>${esc(p.name)}<span class="sub">${cats(p)}</span></td><td>${SRC[r.src]}${r.quality?' '+qChip(r):''}<span class="sub">${fmtDate(r.date)}</span>${r.src==='partner'?`<span class="sub">Spoken to family: ${r.spoken?'Yes':'No'}${r.guardian?' · Guardian: '+esc(r.guardian):''}</span>${r.note?`<span class="sub">${esc(r.note)}</span>`:''}`:''}</td>
   <td>${up&&!r.cancelled&&r.stage<3?`<select data-change="assign" data-id="${r.id}" aria-label="Counsellor"><option value="">Unassigned</option>${COUNSELLORS.map(c=>`<option ${c===r.counsellor?'selected':''}>${c}</option>`).join('')}</select>`:esc(r.counsellor||'–')}</td><td>${statusChip(r)}</td>
   ${up?`<td>${r.cancelled?'':r.stage===0&&r.sync==='failed'?'<span class="small muted">Waiting for sync</span>':r.stage<2?`<button class="btn sm primary" data-act="advance" data-id="${r.id}">${r.stage===0?'Mark contacted':'Start application'}</button>`:r.stage===2?'<button class="btn sm" data-act="nav" data-k="admissions">Admit</button>':'<span class="small muted">Admitted</span>'}</td>`:''}</tr>`}).join('')}</tbody></table></div>`:'<div class="card empty">No leads in this view.</div>');
 }
@@ -1193,11 +1195,12 @@ const LSQ_FIELDS=[
   ['name_first','Student first name','FirstName','Muhammed',1,1],['name_last','Student last name','LastName','Fayiz K',0,1],['phone','Contact mobile (also used to find existing leads)','Phone','+971504127731',1,1],['email','Email','EmailAddress','parent@example.com',0,1],
   ['programme','Course Interested in','mx_Course_Interested_in','HSBIP',1,1],['stage','Lead Stage (same value for every lead)','ProspectStage','New Lead (L0.5)',0,1,'fixed','New Lead (L0.5)'],
   ['source','Lead Source (value for referral leads, value for website enquiries)','Source','Referral, Website',0,0,'source'],['campaign','Source Campaign (campaign code)','SourceCampaign','REF-26',0,1],
-  ['medium','Source Medium (how the lead arrived)','SourceMedium','Tracked link, Manual code or Event list',0,1],['content','Source Content (partner code)','SourceContent','MBX7K92',0,1],
+  ['medium','Source Medium (how the lead arrived)','SourceMedium','Tracked link, Manual code, Event list or Referrer entry',0,1],['content','Source Content (partner code)','SourceContent','MBX7K92',0,1],
   ['notes','Notes (referral summary, level, country)','Notes','Ambassador referral REF-001042. Partner MBX7K92 (Student)…',0,1],['country','Country (full country name)','Country','United Arab Emirates',0,0],
   ['level','Qualification (student’s current level)','mx_Qualification','Class 11 to 12',0,0],['owner','Owner (the owner’s email address or LeadSquared user ID)','OwnerId','owner@aimerbschool.com',0,0,'fixed',''],
   ['origin','Lead Origin (same value for every lead)','mx_Lead_Origin','',0,0,'fixed',''],['acquisition','Lead Acquisition method (same value for every lead)','mx_Lead_Acquisition_method','',0,0,'fixed',''],
-  ['referral_id','Referral ID (needs its own LeadSquared field)','mx_Referral_ID','REF-001042',0,0],['partner_code','Partner code (needs its own LeadSquared field)','mx_Partner_Code','MBX7K92',0,0]];
+  ['referral_id','Referral ID (needs its own LeadSquared field)','mx_Referral_ID','REF-001042',0,0],['partner_code','Partner code (needs its own LeadSquared field)','mx_Partner_Code','MBX7K92',0,0],
+  ['quality','Lead quality (High quality referral or Low quality referral; needs its own LeadSquared field)','mx_Lead_Quality','Low quality referral',0,0]];
 function lsqMapRows(){const m=S.settings.fieldMap||{};return LSQ_FIELDS.map(([k,l,d,ex,req,defOn,kind,defVal])=>{const u=m[k]||{};return{k,l,ex,req:!!req,kind,field:u.field||d,on:!!req||(typeof u.on==='boolean'?u.on:!!defOn),value:typeof u.value==='string'?u.value:(defVal||''),web:typeof u.web==='string'?u.web:'Website'}})}
 function mapCard(ed){return `<div class="card mt"><h2>LeadSquared field mapping</h2><p class="small muted" style="margin:6px 0 0">What the platform sends for each lead and the LeadSquared field it lands in. Use each field’s schema name from LeadSquared (Settings, Leads, Customize fields). Fields marked off are not sent. Dropdown fields only accept the exact values LeadSquared has, so switch one on only after you’ve checked the values. Changes apply to the next lead and need no redeploy.</p>
   <div class="tbl mt"><table><thead><tr><th>What we capture</th><th>Example</th><th>LeadSquared field</th><th>Value</th><th>Send</th></tr></thead><tbody>${lsqMapRows().map(r=>`<tr><td>${esc(r.l)}${r.req?'<span class="sub">Always sent</span>':''}</td><td class="muted small">${esc(r.ex)}</td><td><input id="lm-${r.k}" value="${esc(r.field)}" ${ed?'':'disabled'} aria-label="LeadSquared field for ${esc(r.l)}"></td>
@@ -1209,6 +1212,8 @@ const COUNTRIES=['India','United Arab Emirates','Qatar','Saudi Arabia','Oman','K
 const MKC_INST=['Markaz Knowledge City','Markaz Garden School','Markaz Law College','Markaz Unani Medical College','Other MKC institution'];
 const newJ=()=>({step:'account',d:{cat:'Student',sprog:'',aprog:'',inst:MKC_INST[0],acountry:'India',country:'India'},err:'',adding:false,busy:false});
 const newL=()=>({step:'form',d:{},err:'',last:null});
+const newA=()=>({step:'form',d:{},err:'',busy:false,last:null});
+let A_=newA();
 let J=newJ(),L=newL(),F={step:'id',err:'',email:''};
 const fv=(o,k)=>esc(o.d[k]||'');
 const isEmail=e=>/^\S+@\S+\.\S+$/.test(e);
@@ -1316,14 +1321,38 @@ function vRegister(){
   return `<div class="narrow" style="max-width:760px">${banner}${hero(vc?`${esc(pub.first)} invited you to explore ${esc(vc.name)}`:`${esc(pub.first)} invited you to AIMER`,`${vc&&vc.short?esc(vc.short)+'. ':''}Tell us about the student and the programme you’re interested in. No account needed.${pub.event?' Registering via '+esc(pub.event)+'.':''}`,'','AIMER Business School',true)}<div class="mt">${L.step==='done'?leadDone():leadForm('link')}</div></div>`;
 }
 function vEnquire(){return `<div class="narrow" style="max-width:760px">${hero('Enquire about AIMER','Planning your next step? Tell us what you’re interested in. If someone referred you, add their referral code.','','Admissions enquiry',true)}<div class="mt">${L.step==='done'?leadDone():leadForm('code')}</div></div>`}
-function capture(e){const id=e.target.id||'';const o=id.startsWith('j-')?J:id.startsWith('l-')?L:null;if(!o||id==='l-website')return;o.d[id.slice(2)]=e.target.type==='checkbox'?e.target.checked:e.target.value;
-  if(id==='j-country'||id==='l-country'){const el=document.getElementById(id[0]+'-cc'),c=CC_OF[e.target.value];if(el&&c&&!o.d.ccManual){el.value=c;o.d.cc=c}}
-  if(id==='j-cc'||id==='l-cc')o.d.ccManual=true}
+function capture(e){const id=e.target.id||'';const o=id.startsWith('j-')?J:id.startsWith('l-')?L:id.startsWith('a-')?A_:null;if(!o||id==='l-website')return;o.d[id.slice(2)]=e.target.type==='checkbox'?e.target.checked:e.target.value;
+  if(id==='j-country'||id==='l-country'||id==='a-country'){const el=document.getElementById(id[0]+'-cc'),c=CC_OF[e.target.value];if(el&&c&&!o.d.ccManual){el.value=c;o.d.cc=c}}
+  if(id==='j-cc'||id==='l-cc'||id==='a-cc')o.d.ccManual=true}
+
+/* ---------- partner: add a referral (a student the partner knows, with or without a conversation yet) ---------- */
+function vAddRef(){
+  const me=person(meId()),list=S.courses.filter(c=>c.status==='Active'&&c.refEligible!==false),A=A_;
+  if(A.step==='done'){const q=A.last&&A.last.quality;return pagehead('Add a Referral','')+`<div class="card" style="max-width:640px"><div class="success-ico">${icon('check')}</div><h2 style="margin:6px 0">Referral added</h2>
+    <p class="muted">${esc(A.last.name)} is in your referrals${A.last.held?' and waiting for a quick attribution check by our team':''}. Reference <strong>${esc(A.last.ref||'')}</strong>.</p>
+    <p>${q==='high'?chip(['High quality','ok']):chip(['Low quality','grey'])}</p>
+    <p class="small muted">${q==='high'?'You have already spoken to the family, so our team will pick this up quickly.':'You haven’t spoken to the family yet. That’s fine. A quick introduction from you, such as a WhatsApp message saying AIMER will call, makes admission much more likely.'}</p>
+    <div class="row mt"><button class="btn primary" data-act="afnew">Add another</button><button class="btn" data-act="nav" data-k="referrals">See my referrals</button></div></div>`}
+  if(!me.code||me.status!=='VERIFIED')return pagehead('Add a Referral','')+`<div class="card empty" style="max-width:640px">Your account needs to be verified before you can add referrals.</div>`;
+  const cur=A.d.prog||(list[0]||{}).code,sp=A.d.spoken;
+  return pagehead('Add a Referral','Know a student or parent who may be interested in AIMER? Add them here. You don’t need to have spoken to them yet. We want every lead, and we mark each one as high or low quality so the team knows how warm it is.')+
+  `<div class="card" style="max-width:640px"><label class="field" style="margin-top:0">Programme<select id="a-prog">${list.map(c=>`<option value="${esc(c.code)}" ${c.code===cur?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>
+  <div class="formrow"><label class="field">Student’s full name *<input id="a-name" value="${fv(A,'name')}" autocomplete="off"></label><label class="field">Parent or guardian name<input id="a-guardian" value="${fv(A,'guardian')}" autocomplete="off"></label></div>
+  <div class="formrow">${phoneField('Mobile number (student or parent) *','a',A,A.d.country||'United Arab Emirates')}<label class="field">Email (optional)<input id="a-email" type="email" value="${fv(A,'email')}" autocomplete="off"></label></div>
+  <div class="formrow"><label class="field">Country<select id="a-country">${opt(COUNTRIES,A.d.country||'United Arab Emirates')}</select></label><label class="field">Current level<select id="a-level">${opt(['Class 10','Class 11 to 12','Undergraduate','Graduate','Working professional'],A.d.level)}</select></label></div>
+  <div class="field" role="group" aria-labelledby="a-sp-l"><label id="a-sp-l">Have you spoken to the parent or student about the course? *</label>
+    <div class="filters" role="group"><button type="button" data-act="afspoken" data-v="yes" class="${sp==='yes'?'on':''}" aria-pressed="${sp==='yes'}">Yes, contacted</button><button type="button" data-act="afspoken" data-v="no" class="${sp==='no'?'on':''}" aria-pressed="${sp==='no'}">No, not yet</button></div>
+    <p class="small muted" style="margin:6px 0 0">Both are welcome. “Yes” is saved as a high quality lead, “No” as a low quality lead.</p></div>
+  <label class="field">How do you know them? (optional)<input id="a-note" maxlength="300" value="${fv(A,'note')}" placeholder="For example: my cousin’s son, Class 12 at a school I know" autocomplete="off"></label>
+  <label class="check"><input type="checkbox" id="a-consent" ${A.d.consent?'checked':''}><span>I confirm I have the right to share these contact details with AIMER Business School so the team can reach out about admissions.</span></label>
+  <p class="err" role="alert">${esc(A.err)}</p>
+  <button class="btn primary wide" data-act="afsubmit" ${A.busy?'disabled':''}>${A.busy?'Adding…':'Add referral'}</button></div>`;
+}
 /* ---------- shell, routing and render ---------- */
 const PUBLIC=['landing','join','login','adminlogin','forgot','register','enquire','setpw'];
 const PATHS={landing:'/',join:'/join',login:'/login',adminlogin:'/admin',forgot:'/forgot',enquire:'/enquire',setpw:'/set-password'};
 const AV={dashboard:vDash,partners:vPartners,campaigns:vCampaigns,links:vLinks,leads:vLeads,admissions:vAdmissionsA,incentives:vIncentives,payouts:vPayouts,approvals:vApprovals,events:vEvents,courses:vCoursesA,resources:vResourcesA,reports:vReports,support:vSupport,roles:vRoles,settings:vSettings,audit:vAudit};
-const PV={home:vHome,referrals:vReferrals,earnings:vEarnings,courses:vCoursesP,resources:vResourcesP,leaders:vLeaders,help:vHelp,profile:vProfile};
+const PV={home:vHome,referrals:vReferrals,addref:vAddRef,earnings:vEarnings,courses:vCoursesP,resources:vResourcesP,leaders:vLeaders,help:vHelp,profile:vProfile};
 const GV={landing:vLanding,join:vJoin,login:vLogin,adminlogin:vAdminLogin,forgot:vForgot,register:vRegister,enquire:vEnquire,setpw:vSetPw};
 function badge(k){const r=role(),n={partners:S.people.filter(p=>p.status==='UNDER_REVIEW').length,leads:['superadmin','admissions'].includes(r)?S.refs.filter(x=>live(x)&&!x.cancelled&&x.stage===0&&x.sync==='ok').length:S.refs.filter(x=>x.attribution==='review').length,
   admissions:S.refs.filter(x=>live(x)&&!x.cancelled&&x.stage===2).length,incentives:S.refs.filter(x=>live(x)&&!x.cancelled&&(x.stage===3||x.stage===4)).length,payouts:r==='ceo'?0:tranches(['eligible']).length,
@@ -1491,6 +1520,19 @@ const A={
         courseLink:mode!=='code'&&!!pub.course&&pub.course===f.course,resource:mode!=='code'?(pub.res||''):'',website:v('l-website')});
       L.busy=false;L.step='done';L.d={};render(true)}catch(err){L.busy=false;L.err=err.message;render()}},
   lnew:()=>{L=newL();render(true)},
+  /* ----- partner: add a referral ----- */
+  afspoken:e=>{A_.d.spoken=e.dataset.v;render()},
+  afnew:()=>{A_=newA();render(true)},
+  afsubmit:async()=>{const A=A_,d=A.d,phone=composePhone(v('a-cc'),v('a-phone')),name=v('a-name').trim(),email=v('a-email').trim();
+    A.d={...d,prog:v('a-prog'),name,guardian:v('a-guardian').trim(),phone:v('a-phone').trim(),email,country:v('a-country'),level:v('a-level'),note:v('a-note').trim(),consent:$('a-consent').checked};A.err='';
+    const dg=phone.replace(/\D/g,'');
+    if(!name)A.err='Enter the student’s full name.';else if(!dg||dg.length<8||dg.length>15)A.err='Check the mobile number. Pick the country code and type the number.';else if(email&&!isEmail(email))A.err='Check the email address.';
+    else if(!A.d.spoken)A.err='Tell us whether you have spoken to the parent or student about the course.';else if(!A.d.consent)A.err='Please confirm you can share these details.';
+    if(A.err)return render();
+    A.busy=true;render();
+    try{const r=await DB.invoke('submit-referral',{mode:'partner',name,guardian:A.d.guardian,phone,email,course:A.d.prog,country:A.d.country,level:A.d.level,spoken:A.d.spoken==='yes',note:A.d.note,website:''});
+      A.busy=false;A.step='done';A.last={name,ref:r.ref_no,quality:r.quality||(A.d.spoken==='yes'?'high':'low'),held:!!r.held};A.d={};await hydrate();render(true)}
+    catch(err){A.busy=false;A.err=err.message;render()}},
   /* ----- partner: bank, notifications, courses, resources ----- */
   banksave:async()=>{await DB.rpc('set_bank_details',{p_holder:v('b-holder'),p_account:v('b-acct'),p_ifsc:v('b-ifsc')});S.ui.bankedit=false;await refresh();toast('Bank details saved. Only the Finance team can use them.')},
   bankedit:()=>{S.ui.bankedit=true;render()},
