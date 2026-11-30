@@ -538,7 +538,7 @@ const SLAB_LBL=['1–5','6–10','11–15','16+'];
 const slabIdx=n=>n<=5?0:n<=10?1:n<=15?2:3;
 let COUNSELLORS=[];
 const ROLES={superadmin:'Super Admin',marketing:'Marketing Admin',admissions:'Admissions Admin',finance:'Finance Admin',ceo:'Management / CEO',support:'Support Admin',event:'Event Admin'};
-const MENU=[['dashboard','Dashboard','home'],['partners','Partner Management','users'],['campaigns','Campaign Management','megaphone'],['links','Referral Links','link'],['leads','Lead Management','inbox'],['admissions','Admission Management','cap'],['incentives','Incentive Management','coins'],['payouts','Payout Management','wallet'],['approvals','Approvals','check'],['courses','Course Catalogue','book'],['events','Event Management','calendar'],['resources','Resource Centre','image'],['reports','Reports & Analytics','chart'],['support','Support & Disputes','help'],['roles','Roles & Permissions','key'],['settings','Integrations & Settings','plug'],['audit','Audit Logs','list']];
+const MENU=[['dashboard','Dashboard','home'],['partners','Partner Management','users'],['campaigns','Campaign Management','megaphone'],['links','Referral Links','link'],['leads','Lead Management','inbox'],['admissions','Admission Management','cap'],['incentives','Incentive Management','coins'],['payouts','Payout Management','wallet'],['approvals','Approvals','check'],['courses','Course Catalogue','book'],['events','Event Management','calendar'],['resources','Resource Centre','image'],['whatsapp','WhatsApp Messages','share'],['reports','Reports & Analytics','chart'],['support','Support & Disputes','help'],['roles','Roles & Permissions','key'],['settings','Integrations & Settings','plug'],['audit','Audit Logs','list']];
 const PMENU=[['home','Dashboard','home'],['courses','Explore Courses','book'],['resources','Resource Centre','image'],['referrals','My Referrals','share'],['addref','Add a Referral','plus'],['earnings','Earnings & Payouts','coins'],['leaders','Leaderboard','trophy'],['help','Help & Support','help']];
 const ACCESS={
   dashboard:{superadmin:'Full',marketing:'Full',admissions:'Limited',finance:'Limited',ceo:'Full',support:'Limited',event:'Limited'},
@@ -557,6 +557,7 @@ const ACCESS={
   support:{superadmin:'Full',support:'Full',marketing:'Escalated',finance:'Escalated'},
   roles:{superadmin:'Full',ceo:'View'},
   settings:{superadmin:'Full',marketing:'View'},
+  whatsapp:{superadmin:'Full',marketing:'Full'},
   audit:{superadmin:'Full',marketing:'Limited',finance:'Limited',ceo:'View'}
 };
 const CAN={'partner.manage':['superadmin','marketing'],'attr.review':['superadmin','marketing'],'lead.update':['superadmin','admissions'],'payment.verify':['superadmin','finance'],
@@ -1156,7 +1157,7 @@ function vResourcesA(){
   <div class="tbl"><table><thead><tr><th>Material</th><th>Programme and campaign</th><th>Language</th><th class="num">Previews</th><th class="num">Downloads</th><th class="num">Shares</th><th class="num">Partners</th><th class="num">Leads</th><th>Status</th>${ed?'<th></th>':''}</tr></thead><tbody>
   ${list.map(r=>`<tr><td><div class="row" style="flex-wrap:nowrap"><span class="thumbsm" style="--cc:${resColor(r)}${r.thumb?`;background-image:url(${r.thumb})`:''}"></span><span><strong>${esc(r.title)}</strong><span class="sub">${r.type}, ${fmtDate(r.date)}</span></span></div></td><td>${esc(r.course)}<span class="sub">${esc((camp(r.camp)||{}).name||'')}</span></td><td>${r.lang}</td>
   <td class="num">${r.stats.preview||0}</td><td class="num">${r.file?(r.stats.download||0):'–'}</td><td class="num">${(r.stats.share||0)+(r.stats.copy||0)}</td><td class="num">${users(r.id)}</td><td class="num">${leads(r.id).length}</td><td>${chip([r.status,r.status==='Published'?'ok':'grey'])}</td>
-  ${ed?`<td><div class="row"><button class="btn sm" data-act="rtoggle" data-id="${r.id}">${r.status==='Published'?'Unpublish':'Publish'}</button><button class="btn sm danger" data-act="rdel" data-id="${r.id}">Delete</button></div></td>`:''}</tr>`).join('')}</tbody></table></div></div>
+  ${ed?`<td><div class="row"><button class="btn sm" data-act="rtoggle" data-id="${r.id}">${r.status==='Published'?'Unpublish':'Publish'}</button>${r.status==='Published'?`<button class="btn sm" data-act="waqueue" data-id="${r.id}">Send on WhatsApp</button>`:''}<button class="btn sm danger" data-act="rdel" data-id="${r.id}">Delete</button></div></td>`:''}</tr>`).join('')}</tbody></table></div></div>
   <div class="grid g2 mt"><div class="card"><h2>${icon('pulse')}Recent partner activity</h2><ul class="list mt">${S.usage.slice(0,8).map(u=>{const r=S.resources.find(x=>x.id===u.res),p=person(u.pid);return r&&p?`<li><span><strong>${esc(p.name)}</strong> ${{preview:'previewed',download:'downloaded',share:'shared',copy:'copied',qr:'opened the QR for'}[u.action]} “${esc(r.title)}”</span><span class="small muted">${fmtTime(u.t)}</span></li>`:''}).join('')}</ul></div>
   <div class="card"><h2>${icon('bell')}Partner announcements</h2><ul class="list mt">${S.announcements.map(n=>`<li><span><strong>${esc(n.title)}</strong><span class="small muted" style="display:block">${esc(n.body)}</span></span>${ed?`<button class="btn sm danger" data-act="ndel" data-id="${n.id}">Remove</button>`:''}</li>`).join('')}</ul>
   ${ed?`<div class="formrow"><label class="field">Title<input id="an-title" autocomplete="off"></label><label class="field" style="flex:2">Message<input id="an-body" autocomplete="off"></label><button class="btn primary" data-act="nadd">Post</button></div>`:''}</div></div>`;
@@ -1164,6 +1165,31 @@ function vResourcesA(){
 
 CSV.courses=()=>[['Course','Code','Status','Referral eligible','Leads','Admissions','Brochure downloads','Course views'],...S.courses.map(c=>{const rs=S.refs.filter(r=>r.prog===c.code&&live(r));return [c.name,c.code,c.status,c.refEligible?'Yes':'No',rs.length,rs.filter(admitted).length,c.downloads,c.views]})];
 CSV.resources=()=>[['Material','Type','Programme','Language','Previews','Downloads','Shares','Leads'],...S.resources.map(r=>[r.title,r.type,r.course,r.lang,r.stats.preview||0,r.stats.download||0,(r.stats.share||0)+(r.stats.copy||0),S.refs.filter(x=>x.via&&x.via.res===r.id&&live(x)).length])];
+
+/* ---------- admin: WhatsApp messages (WATI) ---------- */
+const WA_LABEL={welcome:'Welcome after sign-up',nudge1:'First nudge (no referral yet)',nudge2:'Second nudge (no referral yet)',stage:'Stage update',reward:'Reward eligible',creative:'Creative or poster'};
+const WA_VARS={welcome:'{{1}} first name, {{2}} referral code, {{3}} personal link',nudge1:'{{1}} first name, {{2}} personal link',nudge2:'{{1}} first name, {{2}} personal link',stage:'{{1}} first name, {{2}} student’s first name, {{3}} stage',reward:'{{1}} first name, {{2}} amount in rupees, {{3}} student’s first name',creative:'{{1}} first name, {{2}} title, {{3}} message, {{4}} tracked link'};
+function vWhatsApp(){
+  if(!S.wa&&!S.waBusy){S.waBusy=true;loadWa().then(()=>{S.waBusy=false;render()})}
+  const w=S.wa;if(!w)return pagehead('WhatsApp Messages','Loading…')+'<div class="card empty">Loading…</div>';
+  const cfg=w.config||{},T=cfg.templates||{},c=w.counts||{},ed=can('settings'),st=S.waStatus,tst=S.waTest;
+  const stat=k=>({pending:'Waiting',sent:'Sent',failed:'Failed',skipped:'Skipped'}[k]);
+  return pagehead('WhatsApp Messages','Welcome, nudge, stage and reward messages go to referrers through WATI. Marketing sends creatives from the Resource Centre. Messages are queued here first.')+
+  `<div class="grid g4">${kpi('k1','pulse',cfg.enabled?'On':'Preview','Mode')}${kpi('k2','calendar',num(c.pending||0),'Waiting')}${kpi('k3','check',num(c.sent||0),'Sent')}${kpi('k4','help',num(c.failed||0),'Failed')}</div>
+  <div class="card mt"><h2>${icon('plug')}WATI connection</h2>
+  <p class="muted">${st&&st.configured?`Connected details found: ${esc(st.host||'')} (token ends ${esc(st.tokenLast4||'')}). ${st.cronSecret?'':'The send schedule secret is missing.'}`:'WATI endpoint and token are not set yet. They are added as Supabase function secrets, never in this app.'}</p>
+  ${tst?`<p class="${tst.ok?'':'err'}">${esc(tst.message)}</p>${(tst.checks||[]).length?`<ul class="list">${tst.checks.map(x=>`<li><span><strong>${esc(WA_LABEL[x.key]||x.key)}</strong> <span class="small muted">${esc(x.name)}</span></span>${chip([x.status,/^APPROVED$/i.test(x.status)?'ok':'warn'])}</li>`).join('')}</ul>`:''}`:''}
+  ${ed?'<button class="btn" data-act="watest">Test connection and check templates</button>':''}</div>
+  <div class="card mt"><h2>${icon('settings')}Messages and schedule</h2>
+  <p class="small muted">Create each template in WATI (category Utility or Marketing) with the numbered variables shown, wait for approval, then enter its exact name here.</p>
+  ${['welcome','nudge1','nudge2','stage','reward','creative'].map(k=>`<label class="field">${WA_LABEL[k]}<input id="wa-t-${k}" value="${esc(T[k]||'')}" ${ed?'':'disabled'}><span class="small muted">${WA_VARS[k]}</span></label>`).join('')}
+  <div class="formrow"><label class="field">First nudge after (days)<input id="wa-d1" type="number" min="1" max="60" value="${(cfg.nudge_days||[3,10])[0]}" ${ed?'':'disabled'}></label><label class="field">Second nudge after (days)<input id="wa-d2" type="number" min="1" max="60" value="${(cfg.nudge_days||[3,10])[1]||10}" ${ed?'':'disabled'}></label></div>
+  <label class="check"><input type="checkbox" id="wa-on" ${cfg.enabled?'checked':''} ${ed?'':'disabled'}><span>Send WhatsApp messages. When this is off, messages are only queued below as a preview.</span></label>
+  ${ed?'<button class="btn primary mt" data-act="wasave">Save</button>':'<p class="small muted">Only a Super Admin can change these settings.</p>'}</div>
+  ${ed?`<div class="card mt"><h2>${icon('share')}Send yourself a test</h2><div class="formrow"><label class="field">Your WhatsApp number with country code<input id="wa-phone" inputmode="numeric" placeholder="919XXXXXXXXX"></label><label class="field">Message<select id="wa-key">${Object.keys(WA_LABEL).map(k=>`<option value="${k}">${WA_LABEL[k]}</option>`).join('')}</select></label><button class="btn" data-act="wasend">Send test</button></div></div>`:''}
+  <div class="card mt"><h2>Latest messages</h2>
+  ${(w.recent||[]).length?`<div class="tbl"><table><thead><tr><th>Partner</th><th>Message</th><th>Status</th><th>Details</th><th>Queued</th></tr></thead><tbody>${w.recent.map(r=>`<tr><td>${esc(r.partner)}</td><td>${esc(WA_LABEL[r.template_key]||r.template_key)}</td><td>${chip([stat(r.status),r.status==='sent'?'ok':r.status==='failed'?'warn':'grey'])}</td><td class="small muted">${esc(r.error||(r.params||[]).slice(0,3).join(' · '))}</td><td>${fmtTime(r.created_at)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Nothing queued yet. The welcome message is queued when a new partner joins.</div>'}</div>`;
+}
 /* ---------- views that differ from the demo ---------- */
 function vLeaders(){
   const rows=S.leaderboard||[];
@@ -1220,25 +1246,40 @@ const isEmail=e=>/^\S+@\S+\.\S+$/.test(e);
 const catalogCourses=()=>((S.catalog||{}).courses||[]);
 const progOptions=()=>{const c=catalogCourses().map(x=>x.code);return c.length?c:PROGS};
 function vLanding(){
-  const cat=S.catalog||{courses:[],show_rates:true},cs=cat.courses||[],showRates=cat.show_rates&&cs.length;
+  const cat=S.catalog||{courses:[],show_rates:true},cs=cat.courses||[],showRates=!!(cat.show_rates&&cs.length);
   const reg=(cls='primary')=>`<button class="btn ${cls}" data-act="goto" data-v="join">REGISTER NOW ${icon('userplus')}</button>`;
-  const why=[['coins','Attractive referral incentives'],['link','Unique referral link'],['home','Personalised ambassador dashboard'],['pulse','Referral and admission tracking']];
-  const steps=['Register as an Ambassador.','Get your account verified.','Share your referral link.','Track admissions and earn rewards.'];
-  const range=c=>{const r=(c.rates||[]).filter(x=>x>0);return r.length?`${money(Math.min(...r))}–${money(Math.max(...r))}`:'Coming soon'};
-  return `${hero('Earn More from Your Network.<span class="subline">Help Students Build the Right Skills and Shape Their Future Careers.</span>','Connect aspiring students with the right educational opportunities at AIMER Business School while earning attractive referral incentives.',`${reg()}<button class="btn" data-act="goto" data-v="login">Partner login</button>`,'AIMER AMBASSADOR PROGRAM')}
-  <h2 class="mt2" style="font-size:26px">Why Join?</h2>
-  <div class="grid g4 mt whyjoin">${why.map(([ic,t])=>`<div class="card why"><span class="wi">${icon(ic)}</span><h3>${t}</h3></div>`).join('')}</div>
+  const rt=c=>(c.rates||[]).map(Number).filter(x=>x>0);
+  const all=cs.flatMap(rt),top=all.length?Math.max(...all):0,low=all.length?Math.min(...all):0;
+  const bands=['1st to 5th admission','6th to 10th','11th to 15th','16th onward'];
+  const ex=cs.find(c=>rt(c).length>=2&&/UGBIP/i.test(c.code||c.name))||cs.find(c=>rt(c).length>=2);
+  const exTot=ex?(()=>{const r=rt(ex);return{a:r[0]*5,b:r[1]*3,t:r[0]*5+r[1]*3,r0:r[0],r1:r[1]}})():null;
+  const strip=(big,small)=>`<div class="card" style="text-align:center;padding:18px 12px"><div style="font-size:clamp(22px,3vw,30px);font-weight:700;color:var(--brand);line-height:1.15">${big}</div><div class="small muted" style="margin-top:4px">${small}</div></div>`;
+  const steps=[['userplus','Register','Create your free Ambassador account in a minute.'],['check','Get verified','Your account is checked, then your personal link and code go live.'],['link','Share and refer','Share your link or QR, or add a student you already know.'],['pulse','Track every step','Watch each referral move from enquiry to admission in your dashboard.'],['coins','Get paid','Rewards are paid in two parts once the fees are verified.']];
+  const ways=[['link','Your personal link','Share it on WhatsApp, Instagram or anywhere. Anyone who registers through it is credited to you.'],['qr','QR and referral code','Show your QR at events or give your code. Students enter it when they register.'],['userplus','Add a student yourself','Know someone interested? Add them from your dashboard and tell us if you have already spoken to the family.']];
+  const rules=['The student must be genuine, interested, and complete admission and pay the admission fee.','Existing leads, applicants and duplicate referrals are not eligible unless management approves an exception.','The first verified referral recorded in AIMER’s CRM decides referral ownership.','Referral partners must not promise admission, discounts or results that AIMER has not authorised in writing.','Fake or misleading leads are not eligible and can lead to removal from the programme.','If an admission is cancelled or refunded, the related reward may be adjusted.'];
+  return `${hero(showRates&&top?`Earn up to ${money(top)} for every admission you refer.<span class="subline">Your reward per admission grows as your referrals grow.</span>`:'Earn More from Your Network.<span class="subline">Help Students Build the Right Skills and Shape Their Future Careers.</span>','Join the AIMER Ambassador Program. Refer students to AIMER Business School and earn progressive rewards on every verified admission. Free to join, no minimum payout.',`${reg()}<button class="btn" data-act="goto" data-v="login">Partner login</button>`,'AIMER AMBASSADOR PROGRAM')}
+  <div class="grid g4 mt">${strip(showRates&&top?'Up to '+money(top):'Progressive rewards','per admission you refer')}${strip('Free to join','students, alumni, staff and community')}${strip('No minimum payout','approved rewards are paid when conditions are met')}${strip('Paid in 2 parts','50% at admission fee, 50% at first instalment')}</div>
   <div class="row mt" style="justify-content:center">${reg()}</div>
-  ${showRates?`<h2 class="mt2" style="font-size:26px">Referral Incentives</h2>
-  <div class="card mt"><div class="tbl"><table><thead><tr><th>Programme</th><th class="num">Incentive Range</th></tr></thead><tbody>${cs.map(c=>`<tr><td><strong>${esc(c.name)}</strong></td><td class="num"><strong>${range(c)}</strong></td></tr>`).join('')}</tbody></table></div>
-  <p class="small muted" style="margin:12px 0 0">Based on successful admissions and applicable referral slabs.</p></div>
+  ${showRates?`<h2 class="mt2" style="font-size:26px">What you can earn</h2>
+  <p class="muted" style="margin:6px 0 0">Each admission earns the rate of the slab it falls into. As your admissions rise, so does your rate for the next ones.</p>
+  <div class="card mt"><div class="tbl"><table><thead><tr><th>Admission number</th>${cs.map(c=>`<th class="num">${esc(c.name||c.code)}</th>`).join('')}</tr></thead><tbody>${bands.map((bn,i)=>`<tr><td><strong>${bn}</strong></td>${cs.map(c=>{const r=rt(c);return `<td class="num"><strong>${r[i]!=null?money(r[i]):'-'}</strong></td>`}).join('')}</tr>`).join('')}</tbody></table></div>
+  <p class="small muted" style="margin:12px 0 0">${cs.map(c=>`<strong>${esc(c.code||c.name)}</strong> ${esc(c.short||'')}`).join(' · ')}. Per admission. Admissions are counted separately for each programme in a campaign.</p></div>
+  ${exTot?`<div class="card mt" style="background:var(--brand-soft)"><h3 style="font-size:20px;margin:0">A simple example</h3><p style="margin:8px 0 0;font-size:16px">Refer <strong>8 ${esc(ex.code||ex.name)}</strong> admissions: your first 5 earn <strong>${money(exTot.r0)}</strong> each (${money(exTot.a)}) and admissions 6 to 8 earn <strong>${money(exTot.r1)}</strong> each (${money(exTot.b)}). Your total reward is <strong style="color:var(--brand);font-size:20px">${money(exTot.t)}</strong>.</p><p class="small muted" style="margin:8px 0 0">The higher rate applies only to the admissions inside that slab, so earlier admissions keep their rate.</p></div>`:''}
   <div class="row mt" style="justify-content:center">${reg()}</div>`:''}
-  <h2 class="mt2" style="font-size:26px">How It Works</h2>
-  <div class="grid g4 mt howto">${steps.map((t,i)=>`<div class="card"><span class="n">${i+1}</span><p style="margin:0;font-size:16px;font-weight:500">${t}</p></div>`).join('')}</div>
+  <h2 class="mt2" style="font-size:26px">How it works</h2>
+  <div class="grid g4 mt howto" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">${steps.map(([ic,t,d],i)=>`<div class="card"><span class="n">${i+1}</span><h3 style="font-size:17px;margin:0">${t}</h3><p class="muted" style="margin:6px 0 0;font-size:14px">${d}</p></div>`).join('')}</div>
+  <h2 class="mt2" style="font-size:26px">Three ways to refer</h2>
+  <div class="grid g4 mt" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">${ways.map(([ic,t,d])=>`<div class="card why"><span class="wi">${icon(ic)}</span><h3>${t}</h3><p class="muted" style="margin:6px 0 0;font-size:14px">${d}</p></div>`).join('')}</div>
+  <h2 class="mt2" style="font-size:26px">How you get paid</h2>
+  <div class="grid g4 mt" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))"><div class="card"><h3 style="font-size:18px;margin:0">First payment: 50%</h3><p class="muted" style="margin:6px 0 0">Paid after the student pays the admission fee and the referral, admission and payment are verified.</p></div><div class="card"><h3 style="font-size:18px;margin:0">Second payment: 50%</h3><p class="muted" style="margin:6px 0 0">Paid after the student clears the first instalment and the payment is verified.</p></div><div class="card"><h3 style="font-size:18px;margin:0">Straight to your bank</h3><p class="muted" style="margin:6px 0 0">Paid by bank transfer to your registered account. No minimum payout. Applicable taxes are handled as per law.</p></div></div>
+  <h2 class="mt2" style="font-size:26px">Who can join</h2>
+  <div class="grid g4 mt" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">${CATS.map(c=>`<div class="card" style="padding:14px 16px"><strong>${c}</strong><div class="small muted" style="margin-top:4px">${CAT_INFO[c]}</div></div>`).join('')}</div>
+  <h2 class="mt2" style="font-size:26px">Good to know</h2>
+  <div class="card mt"><ul style="margin:0;padding-left:20px;display:grid;gap:8px">${rules.map(r=>`<li>${r}</li>`).join('')}</ul><p class="small muted" style="margin:12px 0 0">Campaign dates and conditions are announced by AIMER management for each campaign. The full referral policy applies and is shared when you join.</p></div>
+  <section class="joinband mt2"><div><h2>Ready to start earning?</h2><p>Register in a minute, get verified, and your personal referral link is ready to share.</p></div><div>${reg('on-band')}</div></section>
   <div class="card mt2 row" style="justify-content:space-between"><div><h3 style="font-size:18px">Are you a student or a parent?</h3><p class="muted" style="margin:4px 0 0">Register your interest in AIMER Business School and our admissions team will get in touch.</p></div><button class="btn" data-act="goto" data-v="enquire">Student registration</button></div>
-  <section class="joinband mt2"><div><h2>Join the AIMER Network</h2><p>Turn your connections into opportunities and make a meaningful impact on students’ careers.</p></div><div>${reg('on-band')}</div></section>
-  <p class="small muted" style="text-align:center;margin:20px 0 0">Terms and conditions apply. Incentives are subject to AIMER’s official referral policy.</p>
-  <div class="stickyspace"></div><div class="stickycta"><button class="btn primary" data-act="goto" data-v="join">REGISTER NOW</button></div>`;
+  <p class="small muted" style="text-align:center;margin:20px 0 0">Terms and conditions apply. Incentives are subject to AIMER’s official referral policy and are paid only on verified admissions.</p>
+  <div class="stickyspace"></div><div class="stickycta"><button class="btn primary" data-act="goto" data-v="join">${showRates&&top?`EARN UP TO ${money(top).toUpperCase()}. REGISTER NOW`:'REGISTER NOW'}</button></div>`;
 }
 function vLogin(){return `<div class="authbox"><div class="card"><p class="stepno">Ambassador portal</p><h1 style="font-size:28px">Partner login</h1><p class="muted" style="margin:6px 0 0">Use the email and password you registered with.</p>
   ${S.ui.notice?`<div class="notice info" style="margin-top:14px">${esc(S.ui.notice)}</div>`:''}
@@ -1268,7 +1309,7 @@ const empNote=c=>c==='Employee'?`<p class="small muted" style="margin:8px 0 0">E
 const catTiles=(c,p)=>`<div class="types" role="radiogroup" aria-label="I am a">${CATS.map(x=>`<label class="type"><input type="radio" name="jcat" value="${x}" data-change="jcat" ${x===c?'checked':''}${p&&p.affs.includes(x)?' disabled':''}><b>${x}</b><span>${p&&p.affs.includes(x)?'Already on your account':CAT_INFO[x]}</span></label>`).join('')}</div>`;
 function vJoin(){
   const err=`<p class="err" role="alert">${esc(J.err)}</p>`,needPhone=!S.catalog||S.catalog.require_phone_otp!==false;
-  if(J.step==='account')return `<div class="narrow"><div class="card">${(S.catalog&&S.catalog.email_confirmation_required?2:1)+(needPhone?1:0)>1?`<p class="stepno">Step 1 of ${(S.catalog&&S.catalog.email_confirmation_required?2:1)+(needPhone?1:0)}</p>`:''}<h1 style="font-size:26px">Join the AIMER Ambassador Program</h1>
+  if(J.step==='account')return `<div class="narrow"><div class="card">${(S.catalog&&S.catalog.email_confirmation_required?2:1)+(needPhone?1:0)>1?`<p class="stepno">Step 1 of ${(S.catalog&&S.catalog.email_confirmation_required?2:1)+(needPhone?1:0)}</p>`:''}<h1 style="font-size:26px">Join the AIMER Ambassador Program</h1>${(S.catalog&&S.catalog.show_rates&&(S.catalog.courses||[]).some(c=>(c.rates||[]).length))?(()=>{const r=(S.catalog.courses||[]).flatMap(c=>(c.rates||[]).map(Number)).filter(x=>x>0);return `<div class="notice info" style="margin:12px 0 0"><strong>Earn up to ${money(Math.max(...r))} per admission.</strong> Free to join, no minimum payout, paid in two parts once fees are verified. Rewards rise as your admissions grow.</div>`})():''}
     <label class="field">Full name<input id="j-name" value="${fv(J,'name')}" autocomplete="name"></label>
     <div class="formrow" style="margin-top:0">${phoneField('Mobile number','j',J,J.d.country||'India')}<label class="field">Email<input id="j-email" type="email" value="${fv(J,'email')}" autocomplete="email"></label></div>
     <label class="field">Country<select id="j-country">${opt(COUNTRIES,J.d.country||'India')}</select></label>
@@ -1351,7 +1392,7 @@ function vAddRef(){
 /* ---------- shell, routing and render ---------- */
 const PUBLIC=['landing','join','login','adminlogin','forgot','register','enquire','setpw'];
 const PATHS={landing:'/',join:'/join',login:'/login',adminlogin:'/admin',forgot:'/forgot',enquire:'/enquire',setpw:'/set-password'};
-const AV={dashboard:vDash,partners:vPartners,campaigns:vCampaigns,links:vLinks,leads:vLeads,admissions:vAdmissionsA,incentives:vIncentives,payouts:vPayouts,approvals:vApprovals,events:vEvents,courses:vCoursesA,resources:vResourcesA,reports:vReports,support:vSupport,roles:vRoles,settings:vSettings,audit:vAudit};
+const AV={dashboard:vDash,partners:vPartners,campaigns:vCampaigns,links:vLinks,leads:vLeads,admissions:vAdmissionsA,incentives:vIncentives,payouts:vPayouts,approvals:vApprovals,events:vEvents,courses:vCoursesA,resources:vResourcesA,whatsapp:vWhatsApp,reports:vReports,support:vSupport,roles:vRoles,settings:vSettings,audit:vAudit};
 const PV={home:vHome,referrals:vReferrals,addref:vAddRef,earnings:vEarnings,courses:vCoursesP,resources:vResourcesP,leaders:vLeaders,help:vHelp,profile:vProfile};
 const GV={landing:vLanding,join:vJoin,login:vLogin,adminlogin:vAdminLogin,forgot:vForgot,register:vRegister,enquire:vEnquire,setpw:vSetPw};
 function badge(k){const r=role(),n={partners:S.people.filter(p=>p.status==='UNDER_REVIEW').length,leads:['superadmin','admissions'].includes(r)?S.refs.filter(x=>live(x)&&!x.cancelled&&x.stage===0&&x.sync==='ok').length:S.refs.filter(x=>x.attribution==='review').length,
@@ -1420,6 +1461,7 @@ async function boot(){
   return true;
 }
 const withTimeout=(p,ms,msg)=>{let t;return Promise.race([p,new Promise((_,rej)=>{t=setTimeout(()=>rej(new Error(msg)),ms)})]).finally(()=>clearTimeout(t))};
+async function loadWa(){try{const [o,s]=await Promise.all([DB.rpc('wa_admin_overview'),DB.invoke('wa-send',{action:'status'}).catch(()=>null)]);S.wa=o;S.waStatus=s}catch(e){S.wa=null}}
 async function loadLsqStatus(){try{S.lsq=await DB.invoke('lsq-admin',{action:'status'})}catch(e){S.lsq=null}}
 function routeAfterLogin(){
   if(S.session.kind==='admin'){S.view='dashboard';return}
@@ -1649,6 +1691,15 @@ const A={
     const [r]=await DB.insert('resources',{type,title,course_id:cc?cc.uid:null,campaign_id:cm?cm.uid:null,language:v('ru-lang'),file_path:path,thumb_path:thumb,body_text:isTxt?text:null,status:'Draft',created_by:S.session.id});
     const n=await DB.rpc('publish_resource',{p_resource:r.id,p_notify:document.getElementById('ru-notify').checked});await refresh();toast(n?`Published. ${n} partners notified.`:'Published')},
   rtoggle:async e=>{if(deny('materials'))return;const r=S.resources.find(x=>x.id===e.dataset.id);await DB.update('resources',{status:r.status==='Published'?'Unpublished':'Published'},{id:r.id});await refresh()},
+  waqueue:async e=>{if(deny('materials'))return;const r=S.resources.find(x=>x.id===e.dataset.id);
+    const eligible=S.people.filter(p=>p.status==='VERIFIED'&&p.code).length;
+    if(!confirm(`Queue “${r.title}” on WhatsApp for about ${eligible} partners, each with their own tracked link? ${S.wa&&S.wa.config&&S.wa.config.enabled?'It will be sent within a few minutes.':'WhatsApp is in preview mode, so nothing is sent until it is switched on.'}`))return;
+    try{const n=await DB.rpc('wa_queue_creative',{p_resource:r.id,p_message:r.text||null});toast(n?`Queued for ${n} partners`:'Already queued today');S.wa=null}catch(err){toast(err.message)}},
+  wasave:async()=>{if(deny('settings'))return;const T={};for(const k of ['welcome','nudge1','nudge2','stage','reward','creative'])T[k]=v('wa-t-'+k).trim();
+    try{await DB.rpc('wa_save_config',{p_enabled:$('wa-on').checked,p_templates:T,p_nudge_days:[Number(v('wa-d1')),Number(v('wa-d2'))]});S.wa=null;await loadWa();toast('Saved');render()}catch(err){toast(err.message)}},
+  watest:async()=>{if(deny('settings'))return;toast('Checking with WATI…');const r=await DB.invoke('wa-send',{action:'test'});S.waTest=r;await loadWa();render();toast(r.message)},
+  wasend:async()=>{if(deny('settings'))return;const phone=v('wa-phone').replace(/\D/g,'');if(phone.length<8)return toast('Enter your WhatsApp number with country code');
+    const r=await DB.invoke('wa-send',{action:'test_send',phone,key:v('wa-key')});toast(r.message)},
   rdel:async e=>{if(deny('materials'))return;const r=S.resources.find(x=>x.id===e.dataset.id);if(!confirm(`Delete “${r.title}”? Usage history for it is removed too.`))return;await DB.del('resources',{id:r.id});if(r.filePath)DB.remove('resources',[r.filePath]);await refresh()},
   nadd:async()=>{if(deny('materials'))return;const t=v('an-title').trim(),b=v('an-body').trim();if(!t||!b)return toast('Add a title and message');const n=await DB.rpc('post_announcement',{p_title:t,p_body:b});await refresh();toast(`Announcement sent to ${n} partners`)},
   ndel:async e=>{if(deny('materials'))return;await DB.rpc('delete_notification',{p_id:e.dataset.id});await refresh()},
