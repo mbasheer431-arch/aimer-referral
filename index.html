@@ -1176,7 +1176,7 @@ function vWhatsApp(){
   const w=S.wa;if(!w)return pagehead('WhatsApp Messages','Loading…')+'<div class="card empty">Loading…</div>';
   const cfg=w.config||{},T=cfg.templates||{},c=w.counts||{},ed=can('settings'),st=S.waStatus,tst=S.waTest;
   const stat=k=>({pending:'Waiting',sent:'Sent',failed:'Failed',skipped:'Skipped'}[k]);
-  return pagehead('WhatsApp Messages','Welcome, nudge, stage and reward messages go to referrers through WATI. Marketing sends creatives from the Resource Centre. Messages are queued here first.')+
+  return pagehead('WhatsApp Messages','The welcome goes first. Reminders then follow on different days, counted from the welcome (reminder 2 comes the gap between the two days after reminder 1). Stage and reward messages also go through WATI. Marketing sends creatives from the Resource Centre. Messages are queued here first.')+
   `<div class="grid g4">${kpi('k1','pulse',cfg.enabled?'On':'Preview','Mode')}${kpi('k2','calendar',num(c.pending||0),'Waiting')}${kpi('k3','check',num(c.sent||0),'Sent')}${kpi('k4','help',num(c.failed||0),'Failed')}</div>
   <div class="card mt"><h2>${icon('plug')}WATI connection</h2>
   <p class="muted">${st&&st.configured?`Connected details found: ${esc(st.host||'')} (token ends ${esc(st.tokenLast4||'')}). ${st.cronSecret?'':'The send schedule secret is missing.'}`:'WATI endpoint and token are not set yet. They are added as Supabase function secrets, never in this app.'}</p>
@@ -1185,7 +1185,7 @@ function vWhatsApp(){
   <div class="card mt"><h2>${icon('settings')}Messages and schedule</h2>
   <p class="small muted">Create each template in WATI (category Utility or Marketing) with the numbered variables shown, wait for approval, then enter its exact name here.</p>
   ${Object.keys(WA_LABEL).map(k=>`<label class="field">${WA_LABEL[k]}<input id="wa-t-${k}" value="${esc(T[k]||'')}" ${ed?'':'disabled'}><span class="small muted">${WA_VARS[k]}</span></label>`).join('')}
-  <div class="formrow"><label class="field">First nudge after (days)<input id="wa-d1" type="number" min="1" max="60" value="${(cfg.nudge_days||[3,10])[0]}" ${ed?'':'disabled'}></label><label class="field">Second nudge after (days)<input id="wa-d2" type="number" min="1" max="60" value="${(cfg.nudge_days||[3,10])[1]||10}" ${ed?'':'disabled'}></label></div>
+  <div class="formrow"><label class="field">Reminder 1: days after the welcome<input id="wa-d1" type="number" min="1" max="60" value="${(cfg.nudge_days||[3,10])[0]}" ${ed?'':'disabled'}></label><label class="field">Reminder 2: days after the welcome<input id="wa-d2" type="number" min="1" max="60" value="${(cfg.nudge_days||[3,10])[1]||10}" ${ed?'':'disabled'}></label></div>
   <label class="check"><input type="checkbox" id="wa-on" ${cfg.enabled?'checked':''} ${ed?'':'disabled'}><span>Send WhatsApp messages. When this is off, messages are only queued below as a preview.</span></label>
   ${ed?'<button class="btn primary mt" data-act="wasave">Save</button>':'<p class="small muted">Only a Super Admin can change these settings.</p>'}</div>
   ${ed?`<div class="card mt"><h2>${icon('share')}Send yourself a test</h2><div class="formrow"><label class="field">Your WhatsApp number with country code<input id="wa-phone" inputmode="numeric" placeholder="919XXXXXXXXX"></label><label class="field">Message<select id="wa-key">${Object.keys(WA_LABEL).map(k=>`<option value="${k}">${WA_LABEL[k]}</option>`).join('')}</select></label><button class="btn" data-act="wasend">Send test</button></div></div>`:''}
