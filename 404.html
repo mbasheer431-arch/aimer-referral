@@ -420,6 +420,7 @@ function detailText(affs){if(!affs.length)return 'Has not chosen a category yet'
 /* ---------- load everything the signed-in person is allowed to see ---------- */
 async function hydrate(){
   const ses=S.session;if(!ses)return;
+  if(ses.kind==='admin'&&ses.role==='followup'){S.fu=null;return}   // a follow-up executive only loads the follow-up list, never the full admin data
   const isAdmin=ses.kind==='admin',uid=ses.id;
   const safe=p=>p.catch(()=>[]);
   // partners load everything in one request; admins keep the detailed loader
@@ -537,8 +538,8 @@ const SRC={link:'Tracked link',code:'Manual code',event:'Event list',partner:'Re
 const SLAB_LBL=['1–5','6–10','11–15','16+'];
 const slabIdx=n=>n<=5?0:n<=10?1:n<=15?2:3;
 let COUNSELLORS=[];
-const ROLES={superadmin:'Super Admin',marketing:'Marketing Admin',admissions:'Admissions Admin',finance:'Finance Admin',ceo:'Management / CEO',support:'Support Admin',event:'Event Admin'};
-const MENU=[['dashboard','Dashboard','home'],['partners','Partner Management','users'],['campaigns','Campaign Management','megaphone'],['links','Referral Links','link'],['leads','Lead Management','inbox'],['admissions','Admission Management','cap'],['incentives','Incentive Management','coins'],['payouts','Payout Management','wallet'],['approvals','Approvals','check'],['courses','Course Catalogue','book'],['events','Event Management','calendar'],['resources','Resource Centre','image'],['whatsapp','WhatsApp Messages','share'],['reports','Reports & Analytics','chart'],['support','Support & Disputes','help'],['roles','Roles & Permissions','key'],['settings','Integrations & Settings','plug'],['audit','Audit Logs','list']];
+const ROLES={superadmin:'Super Admin',marketing:'Marketing Admin',admissions:'Admissions Admin',finance:'Finance Admin',ceo:'Management / CEO',support:'Support Admin',event:'Event Admin',followup:'Follow-up Executive'};
+const MENU=[['dashboard','Dashboard','home'],['partners','Partner Management','users'],['campaigns','Campaign Management','megaphone'],['links','Referral Links','link'],['leads','Lead Management','inbox'],['admissions','Admission Management','cap'],['incentives','Incentive Management','coins'],['payouts','Payout Management','wallet'],['approvals','Approvals','check'],['courses','Course Catalogue','book'],['events','Event Management','calendar'],['resources','Resource Centre','image'],['followup','Ambassador Follow-up','calendar'],['whatsapp','WhatsApp Messages','share'],['reports','Reports & Analytics','chart'],['support','Support & Disputes','help'],['roles','Roles & Permissions','key'],['settings','Integrations & Settings','plug'],['audit','Audit Logs','list']];
 const PMENU=[['home','Dashboard','home'],['courses','Explore Courses','book'],['resources','Resource Centre','image'],['referrals','My Referrals','share'],['addref','Add a Referral','plus'],['earnings','Earnings & Payouts','coins'],['leaders','Leaderboard','trophy'],['help','Help & Support','help']];
 const ACCESS={
   dashboard:{superadmin:'Full',marketing:'Full',admissions:'Limited',finance:'Limited',ceo:'Full',support:'Limited',event:'Limited'},
@@ -557,13 +558,14 @@ const ACCESS={
   support:{superadmin:'Full',support:'Full',marketing:'Escalated',finance:'Escalated'},
   roles:{superadmin:'Full',ceo:'View'},
   settings:{superadmin:'Full',marketing:'View'},
+  followup:{superadmin:'Full',marketing:'Full',followup:'Full'},
   whatsapp:{superadmin:'Full',marketing:'Full'},
   audit:{superadmin:'Full',marketing:'Limited',finance:'Limited',ceo:'View'}
 };
 const CAN={'partner.manage':['superadmin','marketing'],'attr.review':['superadmin','marketing'],'lead.update':['superadmin','admissions'],'payment.verify':['superadmin','finance'],
   'payout.process':['superadmin','finance'],'approve':['superadmin','ceo'],'campaign.create':['superadmin','marketing'],'campaign.status':['superadmin','marketing'],
   'policy.propose':['marketing','superadmin'],'materials':['superadmin','marketing'],'courses':['superadmin','marketing'],'events':['superadmin','marketing','event'],'tickets':['superadmin','support'],
-  'admins':['superadmin'],'links.manage':['superadmin','marketing'],'settings':['superadmin'],'bank.view':['superadmin','finance'],'contact.view':['superadmin','admissions','support'],'adjust.propose':['superadmin','finance']};
+  'admins':['superadmin'],'links.manage':['superadmin','marketing'],'settings':['superadmin'],'bank.view':['superadmin','finance'],'contact.view':['superadmin','admissions','support'],'adjust.propose':['superadmin','finance'],'fu':['superadmin','marketing','followup']};
 
 const ICONS={home:'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
   share:'M18 8a3 3 0 1 0-2.8-4M6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm12 6a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8.6 13.5l6.8 4M15.4 6.5l-6.8 4',
@@ -1167,8 +1169,8 @@ CSV.courses=()=>[['Course','Code','Status','Referral eligible','Leads','Admissio
 CSV.resources=()=>[['Material','Type','Programme','Language','Previews','Downloads','Shares','Leads'],...S.resources.map(r=>[r.title,r.type,r.course,r.lang,r.stats.preview||0,r.stats.download||0,(r.stats.share||0)+(r.stats.copy||0),S.refs.filter(x=>x.via&&x.via.res===r.id&&live(x)).length])];
 
 /* ---------- admin: WhatsApp messages (WATI) ---------- */
-const WA_LABEL={welcome:'Welcome after sign-up',nudge1:'First nudge (no referral yet)',nudge2:'Second nudge (no referral yet)',stage:'Stage update',reward:'Reward eligible',creative:'Creative or poster'};
-const WA_VARS={welcome:'{{1}} first name, {{2}} referral code, {{3}} personal link',nudge1:'{{1}} first name, {{2}} personal link',nudge2:'{{1}} first name, {{2}} personal link',stage:'{{1}} first name, {{2}} student’s first name, {{3}} stage',reward:'{{1}} first name, {{2}} amount in rupees, {{3}} student’s first name',creative:'{{1}} first name, {{2}} title, {{3}} message, {{4}} tracked link'};
+const WA_LABEL={welcome:'Welcome after sign-up',nudge1:'First nudge (no referral yet)',nudge2:'Second nudge (no referral yet)',stage:'Stage update',reward:'Reward eligible',creative:'Creative or poster',earn_info:'What you can earn (sent by the team)',campaign:'Limited-time offer (sent by the team)',target:'Refer-and-earn target (sent by the team)'};
+const WA_VARS={welcome:'{{1}} first name, {{2}} referral code, {{3}} personal link',nudge1:'{{1}} first name, {{2}} personal link',nudge2:'{{1}} first name, {{2}} personal link',stage:'{{1}} first name, {{2}} student’s first name, {{3}} stage',reward:'{{1}} first name, {{2}} amount in rupees, {{3}} student’s first name',creative:'{{1}} first name, {{2}} title, {{3}} message, {{4}} tracked link',earn_info:'{{1}} first name, {{2}} personal link',campaign:'{{1}} first name, {{2}} offer, {{3}} end date, {{4}} personal link',target:'{{1}} first name, {{2}} number of students, {{3}} deadline, {{4}} reward amount, {{5}} personal link'};
 function vWhatsApp(){
   if(!S.wa&&!S.waBusy){S.waBusy=true;loadWa().then(()=>{S.waBusy=false;render()})}
   const w=S.wa;if(!w)return pagehead('WhatsApp Messages','Loading…')+'<div class="card empty">Loading…</div>';
@@ -1182,13 +1184,59 @@ function vWhatsApp(){
   ${ed?'<button class="btn" data-act="watest">Test connection and check templates</button>':''}</div>
   <div class="card mt"><h2>${icon('settings')}Messages and schedule</h2>
   <p class="small muted">Create each template in WATI (category Utility or Marketing) with the numbered variables shown, wait for approval, then enter its exact name here.</p>
-  ${['welcome','nudge1','nudge2','stage','reward','creative'].map(k=>`<label class="field">${WA_LABEL[k]}<input id="wa-t-${k}" value="${esc(T[k]||'')}" ${ed?'':'disabled'}><span class="small muted">${WA_VARS[k]}</span></label>`).join('')}
+  ${Object.keys(WA_LABEL).map(k=>`<label class="field">${WA_LABEL[k]}<input id="wa-t-${k}" value="${esc(T[k]||'')}" ${ed?'':'disabled'}><span class="small muted">${WA_VARS[k]}</span></label>`).join('')}
   <div class="formrow"><label class="field">First nudge after (days)<input id="wa-d1" type="number" min="1" max="60" value="${(cfg.nudge_days||[3,10])[0]}" ${ed?'':'disabled'}></label><label class="field">Second nudge after (days)<input id="wa-d2" type="number" min="1" max="60" value="${(cfg.nudge_days||[3,10])[1]||10}" ${ed?'':'disabled'}></label></div>
   <label class="check"><input type="checkbox" id="wa-on" ${cfg.enabled?'checked':''} ${ed?'':'disabled'}><span>Send WhatsApp messages. When this is off, messages are only queued below as a preview.</span></label>
   ${ed?'<button class="btn primary mt" data-act="wasave">Save</button>':'<p class="small muted">Only a Super Admin can change these settings.</p>'}</div>
   ${ed?`<div class="card mt"><h2>${icon('share')}Send yourself a test</h2><div class="formrow"><label class="field">Your WhatsApp number with country code<input id="wa-phone" inputmode="numeric" placeholder="919XXXXXXXXX"></label><label class="field">Message<select id="wa-key">${Object.keys(WA_LABEL).map(k=>`<option value="${k}">${WA_LABEL[k]}</option>`).join('')}</select></label><button class="btn" data-act="wasend">Send test</button></div></div>`:''}
   <div class="card mt"><h2>Latest messages</h2>
   ${(w.recent||[]).length?`<div class="tbl"><table><thead><tr><th>Partner</th><th>Message</th><th>Status</th><th>Details</th><th>Queued</th></tr></thead><tbody>${w.recent.map(r=>`<tr><td>${esc(r.partner)}</td><td>${esc(WA_LABEL[r.template_key]||r.template_key)}</td><td>${chip([stat(r.status),r.status==='sent'?'ok':r.status==='failed'?'warn':'grey'])}</td><td class="small muted">${esc(r.error||(r.params||[]).slice(0,3).join(' · '))}</td><td>${fmtTime(r.created_at)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Nothing queued yet. The welcome message is queued when a new partner joins.</div>'}</div>`;
+}
+
+/* ---------- ambassador follow-up: remarks, and WhatsApp to the people selected ---------- */
+const FU_OUT=['Spoke: will refer','Spoke: needs help','Spoke: not interested','No answer','Call back later','Wrong number','Message sent'];
+const FU_MSG=[['earn_info','What you can earn (with their link)'],['welcome','Resend welcome and personal link'],['creative','Share a creative from the Resource Centre'],['campaign','Limited-time offer'],['target','Refer-and-earn target']];
+const FU_CHIP={'Spoke: will refer':'ok','Spoke: needs help':'warn','Spoke: not interested':'bad'};
+function fuFields(k){
+  const f=(id,l,ph,ty)=>`<label class="field mt">${l}<input id="${id}" ${ty?`type="${ty}"`:''} placeholder="${ph||''}" autocomplete="off"></label>`;
+  if(k==='creative')return `<label class="field mt">Material<select id="fs-res">${(S.fuRes||[]).map(r=>`<option value="${r.id}">${esc(r.title)}</option>`).join('')||'<option value="">No published materials</option>'}</select></label>
+    <label class="field mt">Message (optional)<textarea id="fs-msg" maxlength="400" placeholder="Leave empty to use the material's own text"></textarea></label>`;
+  if(k==='campaign')return f('fs-offer','Offer','Extra ₹2,000 on every admission this weekend')+f('fs-end','Ends on','30 Nov');
+  if(k==='target')return f('fs-count','Number of students','5')+f('fs-dl','By when','31 Dec')+f('fs-amt','Reward amount','2,00,000');
+  return k==='welcome'?'<p class="small muted mt">Sends their referral code and personal link again.</p>':'<p class="small muted mt">Explains the incentive slabs and gives their personal link.</p>';
+}
+const fuDue=p=>p.next_date&&p.next_date<=today();
+function fuFiltered(){
+  const f=S.ui.fuf||'all',q=(S.ui.fuq||'').toLowerCase().trim(),t=today();
+  const g={all:()=>true,verified:p=>p.status==='VERIFIED',never:p=>!p.fu_count,due:p=>p.next_date&&p.next_date<=t,noleads:p=>p.status==='VERIFIED'&&!p.leads,leads:p=>p.leads>0};
+  return (S.fu||[]).filter(g[f]).filter(p=>!q||(p.name+' '+p.phone+' '+(p.email||'')+' '+(p.code||'')).toLowerCase().includes(q));
+}
+function fuCount(){const n=Object.keys(S.fuSel||{}).length,el=$('fu-n'),b=$('fu-send');if(el)el.textContent=n?`${n} selected`:'Select ambassadors to send a WhatsApp message';if(b)b.disabled=!n}
+async function loadFu(){try{S.fu=await DB.rpc('fu_list')}catch(e){S.fu=[];S.fuErr=e.message}}
+function vFollowup(){
+  if(!S.fu&&!S.fuBusy){S.fuBusy=true;loadFu().then(()=>{S.fuBusy=false;render()})}
+  if(!S.fu)return pagehead('Ambassador Follow-up','Loading…')+'<div class="card empty">Loading…</div>';
+  const all=S.fu,t=today(),f=S.ui.fuf||'all',list=fuFiltered(),sel=S.fuSel||{};
+  const n=k=>({all:all.length,verified:all.filter(p=>p.status==='VERIFIED').length,never:all.filter(p=>!p.fu_count).length,due:all.filter(p=>p.next_date&&p.next_date<=t).length,noleads:all.filter(p=>p.status==='VERIFIED'&&!p.leads).length,leads:all.filter(p=>p.leads>0).length})[k];
+  const sc={PENDING:['Not confirmed','grey'],EMAIL_VERIFIED:['Onboarding','grey'],UNDER_REVIEW:['Under review','warn'],VERIFIED:['Verified','ok'],SUSPENDED:['Suspended','bad']};
+  const rows=list.slice(0,300).map(p=>{const dg=String(p.phone||'').replace(/\D/g,'');
+    return `<tr><td><input type="checkbox" data-act="fusel" data-id="${p.id}" data-lock="no" aria-label="Select ${esc(p.name)}" ${sel[p.id]?'checked':''}></td>
+    <td><strong>${esc(p.name)}</strong><span class="sub">${(p.cats||[]).map(esc).join(', ')||'–'}</span><span class="sub">${chip(sc[p.status]||[p.status,'grey'])}${p.optout?' '+chip(['Opted out of WhatsApp','grey']):''}</span></td>
+    <td><a href="tel:${esc(p.phone)}">${esc(p.phone)}</a>${dg?` <a class="small" href="https://wa.me/${dg}" target="_blank" rel="noopener">WhatsApp</a>`:''}<span class="sub">${esc(p.email||'')}</span></td>
+    <td class="num">${p.leads}</td><td class="num">${p.admitted}</td>
+    <td>${p.last_outcome?`${chip([p.last_outcome,FU_CHIP[p.last_outcome]||'grey'])}<span class="sub">${esc((p.last_remark||'').slice(0,90))}${(p.last_remark||'').length>90?'…':''}</span><span class="sub">${esc(p.last_by||'')}, ${esc(fmtDate(String(p.last_at).slice(0,10)))}</span>`:'<span class="muted small">Not contacted yet</span>'}</td>
+    <td>${p.next_date?`<span class="${p.next_date<t?'err':''}">${esc(fmtDate(p.next_date))}</span>${p.next_date<t?'<span class="sub err">Overdue</span>':p.next_date===t?'<span class="sub">Today</span>':''}`:'–'}</td>
+    <td><div class="row"><button class="btn sm primary" data-act="fulog" data-id="${p.id}" data-lock="no">Log</button><button class="btn sm" data-act="fuhist" data-id="${p.id}" data-lock="no">${p.fu_count?`History (${p.fu_count})`:'History'}</button></div></td></tr>`}).join('');
+  const nSel=Object.keys(sel).length,allOn=list.length&&list.every(p=>sel[p.id]);
+  return pagehead('Ambassador Follow-up','Call or message ambassadors, note what they said, and set the next follow-up date. Select people to send them a WhatsApp message with their own referral link.')+
+  `<div class="row" style="justify-content:space-between;align-items:flex-start">${filters('fuf',[['all','All',n('all')],['verified','Verified',n('verified')],['never','Not contacted',n('never')],['due','Follow-up due',n('due')],['noleads','No leads yet',n('noleads')],['leads','Has leads',n('leads')]])}
+  <input class="sel" style="max-width:260px" placeholder="Search name, phone, email, code" data-change="fuq" value="${esc(S.ui.fuq||'')}" aria-label="Search ambassadors"></div>
+  <div class="card mt" style="padding:10px 14px"><div class="row" style="justify-content:space-between"><label class="row" style="gap:8px"><input type="checkbox" data-act="fuall" data-lock="no" ${allOn?'checked':''} aria-label="Select everyone in this list"><span class="small">Select all ${list.length} shown</span></label>
+  <span id="fu-n" class="small muted">${nSel?`${nSel} selected`:'Select ambassadors to send a WhatsApp message'}</span>
+  <div class="row"><button class="btn sm" data-act="fuclear" data-lock="no">Clear</button><button id="fu-send" class="btn sm primary" data-act="fusend" data-lock="no" ${nSel?'':'disabled'}>Send WhatsApp</button></div></div></div>
+  ${S.fuErr?`<p class="err">${esc(S.fuErr)}</p>`:''}
+  <div class="tbl mt"><table><thead><tr><th></th><th>Ambassador</th><th>Contact</th><th class="num">Leads</th><th class="num">Admitted</th><th>Last follow-up</th><th>Next</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="8" class="empty">No ambassadors match.</td></tr>'}</tbody></table></div>
+  ${list.length>300?`<p class="small muted">Showing the first 300 of ${list.length}. Use the search or a filter to narrow the list.</p>`:''}`;
 }
 /* ---------- views that differ from the demo ---------- */
 function vLeaders(){
@@ -1392,7 +1440,7 @@ function vAddRef(){
 /* ---------- shell, routing and render ---------- */
 const PUBLIC=['landing','join','login','adminlogin','forgot','register','enquire','setpw'];
 const PATHS={landing:'/',join:'/join',login:'/login',adminlogin:'/admin',forgot:'/forgot',enquire:'/enquire',setpw:'/set-password'};
-const AV={dashboard:vDash,partners:vPartners,campaigns:vCampaigns,links:vLinks,leads:vLeads,admissions:vAdmissionsA,incentives:vIncentives,payouts:vPayouts,approvals:vApprovals,events:vEvents,courses:vCoursesA,resources:vResourcesA,whatsapp:vWhatsApp,reports:vReports,support:vSupport,roles:vRoles,settings:vSettings,audit:vAudit};
+const AV={dashboard:vDash,partners:vPartners,campaigns:vCampaigns,links:vLinks,leads:vLeads,admissions:vAdmissionsA,incentives:vIncentives,payouts:vPayouts,approvals:vApprovals,events:vEvents,courses:vCoursesA,resources:vResourcesA,whatsapp:vWhatsApp,followup:vFollowup,reports:vReports,support:vSupport,roles:vRoles,settings:vSettings,audit:vAudit};
 const PV={home:vHome,referrals:vReferrals,addref:vAddRef,earnings:vEarnings,courses:vCoursesP,resources:vResourcesP,leaders:vLeaders,help:vHelp,profile:vProfile};
 const GV={landing:vLanding,join:vJoin,login:vLogin,adminlogin:vAdminLogin,forgot:vForgot,register:vRegister,enquire:vEnquire,setpw:vSetPw};
 function badge(k){const r=role(),n={partners:S.people.filter(p=>p.status==='UNDER_REVIEW').length,leads:['superadmin','admissions'].includes(r)?S.refs.filter(x=>live(x)&&!x.cancelled&&x.stage===0&&x.sync==='ok').length:S.refs.filter(x=>x.attribution==='review').length,
@@ -1431,7 +1479,7 @@ function render(top){
     const ok=[...menu.map(x=>x[0]),'profile','register','join'];
     if(!ok.includes(S.view))S.view='home';
     html=S.view==='register'?pubShell(vRegister()):S.view==='join'?pubShell(vJoin()):appShell(menu,partnerTop()+PV[S.view](),{name:p.name,sub:cats(p)},[['profile','Profile & Settings','settings']]);
-  }else if(a){const menu=MENU.filter(([k])=>ACCESS[k][a.role]);if(!menu.some(x=>x[0]===S.view))S.view='dashboard';html=appShell(menu,AV[S.view](),{name:a.name,sub:ROLES[a.role]},[])}
+  }else if(a){const menu=MENU.filter(([k])=>ACCESS[k][a.role]);if(!menu.some(x=>x[0]===S.view))S.view=menu[0][0];html=appShell(menu,AV[S.view](),{name:a.name,sub:ROLES[a.role]},[])}
   else{if(!PUBLIC.includes(S.view))S.view='landing';html=pubShell(GV[S.view]())}
   $('root').innerHTML=html;
   const q=$('qr');if(q)mkQR(q,q.dataset.url);
@@ -1457,14 +1505,14 @@ async function boot(){
   else if(b.kind==='partner'){S.session={kind:'partner',id:u.id};S._pre=b}
   else{await DB.auth.signOut();S.session=null;throw new Error('We couldn’t find a partner account for this login.')}
   await hydrate();
-  if(S.session.kind==='admin')loadLsqStatus();
+  if(S.session.kind==='admin'&&S.session.role!=='followup')loadLsqStatus();
   return true;
 }
 const withTimeout=(p,ms,msg)=>{let t;return Promise.race([p,new Promise((_,rej)=>{t=setTimeout(()=>rej(new Error(msg)),ms)})]).finally(()=>clearTimeout(t))};
 async function loadWa(){try{const [o,s]=await Promise.all([DB.rpc('wa_admin_overview'),DB.invoke('wa-send',{action:'status'}).catch(()=>null)]);S.wa=o;S.waStatus=s}catch(e){S.wa=null}}
 async function loadLsqStatus(){try{S.lsq=await DB.invoke('lsq-admin',{action:'status'})}catch(e){S.lsq=null}}
 function routeAfterLogin(){
-  if(S.session.kind==='admin'){S.view='dashboard';return}
+  if(S.session.kind==='admin'){S.view=S.session.role==='followup'?'followup':'dashboard';return}
   const p=person(S.session.id),v=S.verify||{};
   if(p&&['PENDING','EMAIL_VERIFIED'].includes(p.status)&&v.email_ok&&v.phone_required&&!v.phone_ok){J=newJ();J.step='phone';S.view='join'}else S.view='home';
 }
@@ -1484,7 +1532,7 @@ const A={
   nav:async e=>{S.view=e.dataset.k;S.ui.sb=false;S.ui.tk=null;S.ui.cv=null;S.ui.ced=null;if(S.session)await hydrate();render(true)},
   filter:e=>{S.ui[e.dataset.key]=e.dataset.k;render()},
   sbopen:()=>{S.ui.sb=true;render()},sbclose:()=>{S.ui.sb=false;render()},
-  brand:()=>{S.view=meId()?'home':adminUser()?'dashboard':'landing';S.ui.sb=false;if(!S.session)S.pub=null;render(true)},
+  brand:()=>{S.view=meId()?'home':adminUser()?(role()==='followup'?'followup':'dashboard'):'landing';S.ui.sb=false;if(!S.session)S.pub=null;render(true)},
   goto:e=>{const t=e.dataset.v;if(t==='join'&&!S.session)J=newJ();if(t==='forgot')F={step:'id',err:'',email:''};if((t==='register'||t==='enquire')&&!S.session)L=newL();if(t==='enquire')S.pub=null;S.ui.lerr=S.ui.aerr=S.ui.notice='';S.view=t;render(true)},
   copy:e=>copyText(e.dataset.text),
   dclose:()=>{$('dlg').close()},
@@ -1695,9 +1743,35 @@ const A={
     const eligible=S.people.filter(p=>p.status==='VERIFIED'&&p.code).length;
     if(!confirm(`Queue “${r.title}” on WhatsApp for about ${eligible} partners, each with their own tracked link? ${S.wa&&S.wa.config&&S.wa.config.enabled?'It will be sent within a few minutes.':'WhatsApp is in preview mode, so nothing is sent until it is switched on.'}`))return;
     try{const n=await DB.rpc('wa_queue_creative',{p_resource:r.id,p_message:r.text||null});toast(n?`Queued for ${n} partners`:'Already queued today');S.wa=null}catch(err){toast(err.message)}},
-  wasave:async()=>{if(deny('settings'))return;const T={};for(const k of ['welcome','nudge1','nudge2','stage','reward','creative'])T[k]=v('wa-t-'+k).trim();
+  wasave:async()=>{if(deny('settings'))return;const T={};for(const k of Object.keys(WA_LABEL))T[k]=v('wa-t-'+k).trim();
     try{await DB.rpc('wa_save_config',{p_enabled:$('wa-on').checked,p_templates:T,p_nudge_days:[Number(v('wa-d1')),Number(v('wa-d2'))]});S.wa=null;await loadWa();toast('Saved');render()}catch(err){toast(err.message)}},
   watest:async()=>{if(deny('settings'))return;toast('Checking with WATI…');const r=await DB.invoke('wa-send',{action:'test'});S.waTest=r;await loadWa();render();toast(r.message)},
+  fusel:e=>{const id=e.dataset.id;S.fuSel=S.fuSel||{};if(e.checked)S.fuSel[id]=1;else delete S.fuSel[id];fuCount()},
+  fuall:e=>{S.fuSel={};if(e.checked)fuFiltered().forEach(p=>S.fuSel[p.id]=1);render()},
+  fuclear:()=>{S.fuSel={};render()},
+  fulog:e=>{const p=(S.fu||[]).find(x=>x.id===e.dataset.id);if(!p)return;
+    openDlg(`<h2>Log a follow-up</h2><p class="muted small" style="margin:4px 0 0">${esc(p.name)} · ${esc(p.phone)}</p>
+    <label class="field mt">What happened<select id="fl-out">${FU_OUT.map(o=>`<option>${o}</option>`).join('')}</select></label>
+    <label class="field mt">Remark<textarea id="fl-rem" maxlength="1000" placeholder="What did they say? What do they need?"></textarea></label>
+    <label class="field mt">Next follow-up (optional)<input id="fl-next" type="date" min="${today()}"></label>
+    <div class="row mt"><button class="btn primary" data-act="fusave" data-id="${p.id}" data-lock="no">Save follow-up</button></div>`)},
+  fusave:async e=>{if(deny('fu'))return;const rem=v('fl-rem').trim();if(!rem)return toast('Write a short remark');
+    try{await DB.rpc('fu_add',{p_partner:e.dataset.id,p_outcome:v('fl-out'),p_remark:rem,p_next:v('fl-next')||null});$('dlg').close();await loadFu();render();toast('Follow-up saved')}catch(err){toast(err.message)}},
+  fuhist:async e=>{const p=(S.fu||[]).find(x=>x.id===e.dataset.id);if(!p)return;
+    try{const h=await DB.rpc('fu_history',{p_partner:p.id});
+      openDlg(`<h2>Follow-up history</h2><p class="muted small" style="margin:4px 0 0">${esc(p.name)}</p>${h.length?`<ul class="list mt">${h.map(x=>`<li style="display:block"><div class="row" style="justify-content:space-between"><strong>${esc(x.outcome)}</strong><span class="small muted">${esc(fmtTime(x.created_at))} · ${esc(x.by)}</span></div><div style="margin-top:4px">${esc(x.remark)}</div>${x.next_follow_up?`<div class="small muted" style="margin-top:2px">Next follow-up ${esc(fmtDate(x.next_follow_up))}</div>`:''}</li>`).join('')}</ul>`:'<p class="muted mt">No follow-ups logged yet.</p>'}
+      <div class="row mt"><button class="btn primary" data-act="fulog" data-id="${p.id}" data-lock="no">Log a follow-up</button></div>`)}catch(err){toast(err.message)}},
+  fusend:async()=>{const n=Object.keys(S.fuSel||{}).length;if(!n)return toast('Select at least one ambassador first');
+    if(!S.fuMode){try{S.fuMode=await DB.rpc('wa_mode');S.fuRes=await DB.rpc('wa_resources')}catch(err){return toast(err.message)}}
+    openDlg(`<h2>Send on WhatsApp</h2><p class="muted small" style="margin:4px 0 0">${n} selected. Each person gets a message with their own referral link. Only verified ambassadors who have not opted out receive it.</p>
+    <label class="field mt">Message<select id="fs-key" data-change="fskey">${FU_MSG.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></label>
+    <div id="fs-fields">${fuFields('earn_info')}</div>
+    <p class="small muted mt">${S.fuMode.enabled?'WhatsApp is on. Messages go out within a few minutes.':'WhatsApp is in preview mode. Messages are queued but nothing is sent until a Super Admin switches it on.'}</p>
+    <div class="row mt"><button class="btn primary" data-act="fusendgo" data-lock="no">Queue messages</button></div>`)},
+  fusendgo:async()=>{if(deny('fu'))return;const ids=Object.keys(S.fuSel||{}),key=v('fs-key');if(!ids.length)return;
+    const vals={resource:v('fs-res'),message:v('fs-msg'),offer:v('fs-offer'),end:v('fs-end'),count:v('fs-count'),deadline:v('fs-dl'),amount:v('fs-amt')};
+    try{const r=await DB.rpc('wa_queue_selected',{p_partners:ids,p_key:key,p_values:vals});$('dlg').close();S.fuSel={};S.wa=null;render();
+      toast(r.queued?`Queued for ${r.queued} ambassador${r.queued===1?'':'s'}${r.skipped?`, ${r.skipped} skipped (not verified, opted out or already sent today)`:''}`:`Nothing queued: ${r.skipped} skipped (not verified, opted out or already sent today)`)}catch(err){toast(err.message)}},
   wasend:async()=>{if(deny('settings'))return;const phone=v('wa-phone').replace(/\D/g,'');if(phone.length<8)return toast('Enter your WhatsApp number with country code');
     const r=await DB.invoke('wa-send',{action:'test_send',phone,key:v('wa-key')});toast(r.message)},
   rdel:async e=>{if(deny('materials'))return;const r=S.resources.find(x=>x.id===e.dataset.id);if(!confirm(`Delete “${r.title}”? Usage history for it is removed too.`))return;await DB.del('resources',{id:r.id});if(r.filePath)DB.remove('resources',[r.filePath]);await refresh()},
@@ -1728,6 +1802,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('a[data-track]');
   Promise.resolve().then(()=>fn(t)).catch(err=>{toast((err&&err.message)||'Something went wrong. Please try again.');if(S.session)render()}).finally(()=>{if(lock&&document.body.contains(t))t.disabled=false})});
 document.addEventListener('input',capture);
 document.addEventListener('change',e=>{capture(e);const k=e.target.dataset.change;if(!k)return;
+  if(k==='fskey'){$('fs-fields').innerHTML=fuFields(e.target.value);return}
   if(k==='jcat'){J.d.cat=e.target.value;J.err='';render()}
   else if(k==='assign'){if(deny('lead.update'))return render();const r=S.refs.find(x=>x.id===e.target.dataset.id);DB.rpc('assign_counsellor',{p_referral:r.uid,p_counsellor:e.target.value}).then(()=>refresh()).then(()=>toast('Counsellor updated')).catch(er=>{toast(er.message);render()})}
   else if(k==='arole'){if(deny('admins'))return render();const a=S.admins.find(x=>x.id===e.target.dataset.id);DB.update('admin_users',{role:e.target.value},{user_id:a.id}).then(()=>refresh()).then(()=>toast('Role updated')).catch(er=>{toast(er.message);render()})}
